@@ -1,0 +1,25 @@
+services:
+  breach:
+    build: ..
+    restart: unless-stopped
+    ports:
+      - "8080:8080/tcp"
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49160-49259:49160-49259/udp"
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+      TRUST_PROXY: "1"
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_SECRET: ${TURN_SECRET:-}
+      LOCAL_TURN: ${LOCAL_TURN:-1}
+      MAX_FILE_BYTES: ${MAX_FILE_BYTES:-104857600}
+      MAX_BATCH_BYTES: ${MAX_BATCH_BYTES:-314572800}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

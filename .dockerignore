@@ -1,0 +1,7 @@
+node_modules
+dist
+public/tracking
+test-results
+.git
+.DS_Store
+.env*

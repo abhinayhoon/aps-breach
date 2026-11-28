@@ -1,0 +1,6 @@
+node_modules/
+dist/
+public/tracking/
+test-results/
+.DS_Store
+.env
