@@ -18,13 +18,10 @@ services:
         value: "104857600"
       - key: MAX_BATCH_BYTES
         value: "314572800"
-      - key: PUBLIC_ORIGIN
-        sync: false
       - key: RSTREAM_PROJECT_ENDPOINT
         sync: false
       - key: RSTREAM_AUTHENTICATION_TOKEN
         sync: false
-      - key: TURN_URLS
-        sync: false
-      - key: TURN_SECRET
-        sync: false
+      # Optional: set PUBLIC_ORIGIN=https://breach.abhinayps.me once custom domain DNS is connected
+      # (otherwise server automatically infers RENDER_EXTERNAL_URL).
+      # Optional: set TURN_URLS + TURN_SECRET to override managed RStream TURN with your own coturn VM.
