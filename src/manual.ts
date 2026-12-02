@@ -176,6 +176,8 @@ const STAGES: ManualStage[] = [
 ]
 
 export interface ManualHooks {
+  onOpen?(): void
+  onComplete?(): void
   onConnect(): void
   onChooseFiles(): void
   onEnableGestures(): void
@@ -188,6 +190,7 @@ export class FieldManual {
   private lastLink: LinkView | null = null
   private lastGesture: GestureState | null = null
   private returnFocus: HTMLElement | null = null
+  private visited = new Set<number>()
 
   constructor(
     private root: HTMLElement,
@@ -212,6 +215,8 @@ export class FieldManual {
   }
 
   open(stageIndex?: number) {
+    const opening = !this.isOpen
+    if (opening) this.visited.clear()
     if (typeof stageIndex === 'number' && stageIndex >= 0 && stageIndex < STAGES.length) {
       this.index = stageIndex
     } else if (this.lastLink) {
@@ -222,6 +227,7 @@ export class FieldManual {
     }
     this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     this.root.hidden = false
+    if (opening) this.hooks.onOpen?.()
     this.render()
     this.root.scrollTop = 0
     this.root.querySelector<HTMLButtonElement>('#manual-next:not(:disabled), #manual-close')?.focus({ preventScroll: true })
@@ -320,6 +326,10 @@ export class FieldManual {
   }
 
   private render() {
+    if (this.visited.size < STAGES.length) {
+      this.visited.add(this.index)
+      if (this.visited.size === STAGES.length) this.hooks.onComplete?.()
+    }
     const stage = STAGES[this.index]
     const status = this.stageStatus(stage.id)
     const quickAction =

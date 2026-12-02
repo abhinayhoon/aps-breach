@@ -138,3 +138,11 @@ dialog .resume-banner{padding:9px 11px;margin-bottom:12px;border-radius:4px;back
 @media(prefers-reduced-motion:reduce){
   .manual-panel svg *{animation:none!important}
 }
+
+.foot-actions{display:flex;align-items:center;gap:12px}
+#analytics-consent{position:fixed;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:9;max-width:min(340px,calc(100vw - 24px));padding:12px 14px;background:#191a17;border:1px solid #494b42;border-radius:7px;color:var(--paper);font-size:.8rem;line-height:1.45}
+#analytics-consent p{margin:0 0 8px}
+#analytics-consent a{color:var(--orange)}
+#analytics-consent div{display:flex;flex-wrap:wrap;gap:6px}
+#analytics-consent button{min-height:36px;padding:5px 9px;font-size:inherit}
+.cinema #analytics-consent{display:none}
