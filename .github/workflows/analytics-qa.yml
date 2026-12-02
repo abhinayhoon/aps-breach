@@ -1,3 +1,4 @@
+# This workflow runs only on the isolated QA branch.
 name: BREACH analytics verification
 on:
   push:
