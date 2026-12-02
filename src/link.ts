@@ -79,7 +79,12 @@ export interface LinkView {
   file: TransferView
   confirmation?: string | null
 }
+type LinkEvent =
+  | 'pairing_started' | 'pairing_success' | 'pairing_failed'
+  | 'transfer_started' | 'transfer_success' | 'transfer_failed' | 'download_completed'
+
 export interface LinkHooks {
+  onAnalytics?(event: LinkEvent): void
   onChange(view: LinkView): void
   onReceive(
     state: EntityState,
@@ -339,8 +344,20 @@ export class Link {
   private iceRestartTimer = 0
   // Network change detection
   private networkChangeHandler: (() => void) | null = null
+  private pairingPending = false
+  private fileOfferPending = false
   constructor(hooks: LinkHooks) {
     this.hooks = hooks
+  }
+  private beginPairing() {
+    if (this.pairingPending) return
+    this.pairingPending = true
+    this.hooks.onAnalytics?.('pairing_started')
+  }
+  private finishFileOffer(result: 'transfer_success' | 'transfer_failed') {
+    if (!this.fileOfferPending) return
+    this.fileOfferPending = false
+    this.hooks.onAnalytics?.(result)
   }
   start() {
     if (this.started) return
@@ -383,6 +400,7 @@ export class Link {
     if (!invite) return true
     const match = /^([\w-]{16})\.([\w-]{32})$/.exec(invite)
     if (!match) {
+      this.beginPairing()
       this.fail(
         'This QR link or URL fragment is malformed. Scan a fresh code or enter the 6-character code.',
         {
@@ -393,13 +411,15 @@ export class Link {
       )
       return false
     }
-    if (!this.auth || !('id' in this.auth) || this.auth.id !== match[1])
+    if (!this.auth || !('id' in this.auth) || this.auth.id !== match[1]) {
       this.auth = {
         type: 'join',
         id: match[1],
         invite: match[2],
         key: randomKey(),
       }
+      this.beginPairing()
+    }
     saveAuth(this.auth)
     return true
   }
@@ -415,6 +435,7 @@ export class Link {
         ),
       )
     this.auth = { type: 'create', key: randomKey(), edge: this.view.edge }
+    this.beginPairing()
     saveAuth(this.auth)
     this.pairing = new Promise((resolve, reject) => {
       this.settle = { resolve, reject }
@@ -430,6 +451,7 @@ export class Link {
       !this.view.confirmation &&
       this.signalingReady
     ) {
+      this.beginPairing()
       this.send({ type: 'renew' })
       return
     }
@@ -456,6 +478,7 @@ export class Link {
     }
     if (this.auth) this.leave()
     this.auth = { type: 'join-code', code: normalized, key: randomKey() }
+    this.beginPairing()
     saveAuth(this.auth)
     this.update({ status: 'connecting', issue: null })
     this.connect()
@@ -751,6 +774,8 @@ export class Link {
       })
     }
     this.transferId = tx
+    this.fileOfferPending = true
+    this.hooks.onAnalytics?.('transfer_started')
     this.activeBatchFiles = descriptors
     this.batchIndex = 0
     this.outgoing = true
@@ -955,6 +980,7 @@ export class Link {
   cancelTransfer(message = 'Transfer cancelled.', preserveResume = false) {
     const tx = this.transferId
     if (!tx) return
+    this.finishFileOffer('transfer_failed')
     this.streamTx = null
     this.streamFileIndex = -1
     this.resumeAtIndex = -1
@@ -1036,6 +1062,7 @@ export class Link {
     link.download = file.name
     link.rel = 'noopener'
     link.click()
+    this.hooks.onAnalytics?.('download_completed')
     setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
   async downloadAllReceived() {
@@ -1323,6 +1350,8 @@ export class Link {
     ws?.close()
   }
   private reset(message = 'Pairing closed.') {
+    this.pairingPending = false
+    this.finishFileOffer('transfer_failed')
     clearTimeout(this.retryTimer)
     this.retryTimer = 0
     this.retryCount = 0
@@ -1353,6 +1382,7 @@ export class Link {
       history.replaceState(null, '', location.pathname + location.search)
   }
   private fail(message: string, issue?: LinkIssue) {
+    if (this.pairingPending) this.hooks.onAnalytics?.('pairing_failed')
     const received = this.view.receivedFile
     const receivedFiles = this.view.receivedFiles
     const retained =
@@ -2401,6 +2431,7 @@ export class Link {
           this.view.file.phase,
         )
       ) {
+        this.finishFileOffer('transfer_failed')
         const hadProgress =
           this.view.file.direction === 'receive' &&
           (this.receivedBytes > 0 || this.partialReceivedFiles.some(Boolean))
@@ -2450,6 +2481,7 @@ export class Link {
           })
       }
       if (msg.reason === 'transfer') {
+        this.finishFileOffer('transfer_success')
         this.transferId = null
         this.streamTx = null
         this.streamFileIndex = -1
@@ -2569,6 +2601,10 @@ export class Link {
         transfers: msg.transfers,
         ...(promotedFile ? { file: promotedFile } : {}),
       })
+      if (msg.online && this.pairingPending) {
+        this.pairingPending = false
+        this.hooks.onAnalytics?.('pairing_success')
+      }
       if (msg.online) this.ensurePeer()
       else {
         this.closePeer()

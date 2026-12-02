@@ -2,6 +2,7 @@ import type { HandPoints, createTracker } from './tracking-runtime';
 
 type Status = (message: string) => void;
 type GestureOptions = {
+  cameraEnabled?(): void;
   status: Status;
   grab: (x: number, y: number) => void;
   move: (x: number, y: number, stretch: number) => void;
@@ -267,6 +268,7 @@ export class GestureInput {
       }, { signal: session.signal });
       await video.play();
       session.signal.throwIfAborted();
+      this.options.cameraEnabled?.();
       this.options.status('Loading the local hand tracker…');
       const root = new URL('tracking', new URL(import.meta.env.BASE_URL, location.origin)).href;
       let workerReady = false;

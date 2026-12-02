@@ -87,7 +87,11 @@ const httpServer = createServer(async (req, res) => {
     } catch {}
   }
 
-  res.setHeader('Content-Security-Policy', `connect-src ${connectSources.join(' ')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`)
+  const analyticsEndpoints = 'https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com'
+  const csp = production && pathname === '/analytics.html'
+    ? `default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src ${analyticsEndpoints}; img-src ${analyticsEndpoints}; base-uri 'none'; frame-ancestors 'self'`
+    : `connect-src ${connectSources.join(' ')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`
+  res.setHeader('Content-Security-Policy', csp)
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), accelerometer=(self), gyroscope=(self), magnetometer=(self)')

@@ -8,6 +8,7 @@ import { icon } from './icons'
 import { formatBytes, formatTime, materialFor, type TransferView } from './transfer'
 import { deriveGuidance, type GestureState, type GuidanceAction } from './guidance'
 import { FieldManual } from './manual'
+import { initAnalytics, track } from './analytics'
 
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon!,Number(el.dataset.size)||18)})
 const canvas=byId<HTMLCanvasElement>('entity'), field=byId('field'), workspace=byId('workspace')
@@ -70,6 +71,7 @@ function ascend(){
 }
 let panels:Panels
 const link=new Link({
+  onAnalytics:track,
   onChange(view){displayLink(view)},
   onReceive(state,edge,reason){clearGrip();recorder.stop();skip();physics.receive(state,edge,reason==='transfer');if(reason==='transfer'){physics.triggerBatchArrival(link.view.receivedFiles.length);audio.cue('arrive');vibrate([12,22,18]);notify(link.view.receivedFiles.length>1?`${link.view.receivedFiles.length} files received and separated. This screen holds the entity.`:'Transfer received. This screen holds the entity.')}renderModes()},
   onIncomingFile(file,files){panels.openIncoming(file,files)},
@@ -117,6 +119,7 @@ function setCursor(x:number,y:number,pinch:boolean){
   gestureCursor.dataset.pinch=String(pinch)
 }
 const gestures=new GestureInput({
+  cameraEnabled(){track('camera_enabled')},
   status(message){
     if(message.startsWith('Allow camera'))setGestureState({phase:'requesting-permission',calibrated:false,error:null})
     else if(message.startsWith('Loading the local'))setGestureState({phase:'loading-tracker',calibrated:false,error:null})
@@ -125,7 +128,7 @@ const gestures=new GestureInput({
     else if(/disconnected|stopped/i.test(message))setGestureState({phase:'error',calibrated:false,error:message})
     if(panels.current==='gestures')panels.status(message);else notify(message)
   },
-  grab(x,y){setGestureState({phase:'pinching',calibrated:true,error:null});setCursor(x,y,true);if(!pointers.size&&startInteraction(physics.state.x,physics.state.y)){gestureDrag=true;fromX=x;fromY=y;rigX=physics.state.x;rigY=physics.state.y}},
+  grab(x,y){setGestureState({phase:'pinching',calibrated:true,error:null});setCursor(x,y,true);if(!pointers.size&&startInteraction(physics.state.x,physics.state.y)){track('gesture_detected');gestureDrag=true;fromX=x;fromY=y;rigX=physics.state.x;rigY=physics.state.y}},
   move(x,y,stretch){setCursor(x,y,true);if(!gestureDrag||!active())return;physics.target={x:clamp(rigX+(x-fromX)*1.45,-1.15,1.15),y:clamp(rigY+(y-fromY)*1.45,-1.15,1.15),stretch};if(link.view.paired&&edgeNear(physics.target.x,physics.target.y,link.view.edge))sendEntity()},
   release(vx,vy){
     gestureCursor.dataset.pinch='false'
@@ -149,11 +152,12 @@ const gestures=new GestureInput({
     gestureCursor.dataset.pinch='false'
     setGestureState({phase:gestureState.calibrated?'ready':'calibrating',error:null})
     if(!active())return
+    track('gesture_detected')
     const toward={left:-vx,right:vx,top:-vy,bottom:vy}[link.view.edge]
     if(link.view.paired&&toward>1.1){sendEntity();return}
     physics.state.vx=clamp(vx*0.8,-3,3);physics.state.vy=clamp(vy*0.8,-3,3);physics.ripple=.6
   },
-  fragment(){if(active())mode(physics.mode==='fragment'?'sculpt':'fragment')},
+  fragment(){if(active()){mode(physics.mode==='fragment'?'sculpt':'fragment');track('gesture_detected')}},
   stopped(){gestureDrag=false;gestureCursor.hidden=true;if(gestureState.phase!=='error')setGestureState({phase:'off',calibrated:false,error:null});refreshInputs()}
 })
 const motion=new MotionInput({
@@ -173,6 +177,8 @@ panels=new Panels(link,gestures,motion,{
   refresh:refreshInputs,
 })
 manual=new FieldManual(byId('field-manual'),{
+  onOpen:()=>track('tutorial_opened'),
+  onComplete:()=>track('tutorial_completed'),
   onConnect:()=>panels.open('pair'),
   onChooseFiles:()=>byId<HTMLInputElement>('file-input').click(),
   onEnableGestures:()=>panels.open('gestures'),
@@ -517,6 +523,7 @@ document.addEventListener('keydown',e=>{
 })
 touch.addEventListener('change',()=>{refreshInputs();defaultHints()})
 reduced.addEventListener('change',()=>{if(reduced.matches)skip()})
+initAnalytics()
 displayLink(link.view);link.start();refreshInputs()
 let prev=0,raf=0,lastTelemetry=0,finaleShown=false,lastMode:Mode=physics.mode
 function draw(now:number){

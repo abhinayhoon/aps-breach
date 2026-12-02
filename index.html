@@ -79,12 +79,19 @@
     <span class="tool-sep"></span><button id="reset" class="tool square" title="Reset entity" aria-label="Reset entity"><i data-icon="reset"></i></button>
   </div></div>
 </section>
-<footer class="foot"><div class="engine mono"><span class="engine-bars" aria-hidden="true"><b></b><b></b><b></b></span> MATTER/01 <span>/</span> <span id="fps">INITIALIZING</span></div><button class="notes-button" id="notes"><i data-icon="info" data-size="14"></i>Experiment notes</button></footer>
+<footer class="foot"><div class="engine mono"><span class="engine-bars" aria-hidden="true"><b></b><b></b><b></b></span> MATTER/01 <span>/</span> <span id="fps">INITIALIZING</span></div><div class="foot-actions"><button type="button" class="notes-button" id="analytics-settings" aria-controls="analytics-consent" aria-expanded="false" hidden>Analytics settings</button><button class="notes-button" id="notes"><i data-icon="info" data-size="14"></i>Experiment notes</button></div></footer>
 <button class="cinema-exit" id="exit-cinema" hidden><i data-icon="cinema"></i>Exit cinema</button>
 <div class="cinema-strip" id="cinema-strip" hidden><button id="replay"><i data-icon="replay"></i>Replay interaction</button><button id="guide"><i data-icon="play"></i>15s capture guide</button></div>
 <div id="cue" class="cue" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <aside class="manual-panel" id="field-manual" role="dialog" aria-modal="false" aria-labelledby="manual-stage-code" hidden></aside>
+<aside id="analytics-consent" aria-label="Analytics settings" hidden>
+  <p>Allow Google Analytics cookies to measure how BREACH is used? <a href="/privacy.html" target="_blank" rel="noopener">Privacy details</a></p>
+  <div>
+    <button type="button" class="secondary" data-analytics-choice="decline">Decline analytics</button>
+    <button type="button" class="secondary" data-analytics-choice="allow">Allow analytics</button>
+  </div>
+</aside>
 <dialog id="dialog"><div class="dialog-head"><span class="eyebrow mono" id="dialog-kicker"></span><button class="square x" id="close-dialog" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-content"></div></dialog>
 <noscript>BREACH requires JavaScript to render and transfer the sculpture.</noscript>
 <script src="/runtime-config.js"></script>
