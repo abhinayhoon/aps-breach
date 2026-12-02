@@ -4,13 +4,15 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101110"><meta name="description" content="BREACH / TRANSFER — throw real files between paired devices.">
   <meta property="og:title" content="BREACH / TRANSFER — APS LABS / APS/01"><meta property="og:type" content="website"><meta property="og:description" content="Don't send it. Throw it."><meta property="og:image" content="/breach-preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>BREACH / TRANSFER — APS LABS / APS/01</title>
 </head>
 <body>
+<a class="skip-link" href="#workspace">Skip to interactive field</a>
 <header class="mast">
   <div class="identity" aria-label="APS Labs"><svg class="mark" aria-hidden="true" viewBox="0 0 50 36"><path fill="currentColor" d="M0 33 18 2h9L9 33Zm16 0 12-21 13 21H31l-3-6-4 6Zm23-10 6 10h5l-8-15Z"/></svg><span>APS LABS</span></div>
   <div class="mast-id mono">APS/01 · TRANSFER SYSTEM</div>
-  <div class="mast-actions"><span class="session mono"><i class="status-dot"></i><span id="session-label">LOCAL SESSION</span></span><span class="divider"></span><button class="plain" id="cinema"><i data-icon="cinema"></i><span>Cinema mode</span></button></div>
+  <div class="mast-actions"><span class="session mono"><i class="status-dot"></i><span id="session-label">LOCAL SESSION</span></span><span class="route-label mono" id="route-label" hidden></span><span class="divider"></span><button class="plain" id="cinema"><i data-icon="cinema"></i><span>Cinema mode</span></button></div>
 </header>
 <main class="workspace" id="workspace" aria-label="BREACH experiment">
   <div class="atmosphere" aria-hidden="true"></div>
@@ -20,10 +22,14 @@
     <div class="eyebrow mono"><b></b> APS LABS / APS/01</div>
     <h1>BREACH<span>/ TRANSFER</span></h1>
     <div class="tagline">Don’t send it. Throw it.</div>
-    <p class="sub">Select files, pair a device, and make it physical.</p>
-    <button class="secondary choose-file" id="choose-file"><i data-icon="plus"></i><span>Choose files</span></button>
-    <button class="primary" id="connect"><i data-icon="devices"></i><span>Connect device</span></button>
+    <p class="sub">Transfer files between devices using nothing but a browser and a hand gesture.</p>
+    <div class="hero-actions">
+      <button class="primary" id="connect"><i data-icon="devices"></i><span>Connect device</span></button>
+      <button class="secondary choose-file" id="choose-file"><i data-icon="plus"></i><span>Choose files</span></button>
+      <button class="secondary manual-trigger" id="open-manual"><i data-icon="manual"></i><span>Field manual</span></button>
+    </div>
   </div>
+  <div class="live-guide" id="live-guide" aria-live="polite"><span class="mono guide-stage" id="guide-stage"></span><span class="guide-text" id="guide-text"></span><button type="button" class="plain guide-action" id="guide-action" hidden></button></div>
   <div class="field" id="field">
     <div class="floor" aria-hidden="true">
       <svg viewBox="0 0 800 175" preserveAspectRatio="none" fill="none"><g stroke="currentColor"><ellipse cx="400" cy="87" rx="346" ry="72"/><ellipse cx="400" cy="87" rx="287" ry="60"/><ellipse cx="400" cy="87" rx="216" ry="45" stroke-dasharray="2 7"/><path opacity=".5" d="M20 87h760M167 19l467 137M153 148 655 25M400 4v164"/></g><g fill="#8b8983"><path d="m50 87 5-2 5 2-5 2zm690 0 5-2 5 2-5 2zM396 15l4-1.5 4 1.5-4 1.5z"/></g></svg>
@@ -73,11 +79,12 @@
     <span class="tool-sep"></span><button id="reset" class="tool square" title="Reset entity" aria-label="Reset entity"><i data-icon="reset"></i></button>
   </div></div>
 </section>
-<footer class="foot"><div class="engine mono"><span class="engine-bars" aria-hidden="true"><b></b><b></b><b></b></span> WHISPERFLOW ENGINE <span>/</span> <span id="fps">INITIALIZING</span></div><button class="notes-button" id="notes"><i data-icon="info" data-size="14"></i>Experiment notes</button></footer>
+<footer class="foot"><div class="engine mono"><span class="engine-bars" aria-hidden="true"><b></b><b></b><b></b></span> MATTER/01 <span>/</span> <span id="fps">INITIALIZING</span></div><button class="notes-button" id="notes"><i data-icon="info" data-size="14"></i>Experiment notes</button></footer>
 <button class="cinema-exit" id="exit-cinema" hidden><i data-icon="cinema"></i>Exit cinema</button>
 <div class="cinema-strip" id="cinema-strip" hidden><button id="replay"><i data-icon="replay"></i>Replay interaction</button><button id="guide"><i data-icon="play"></i>15s capture guide</button></div>
 <div id="cue" class="cue" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<aside class="manual-panel" id="field-manual" role="dialog" aria-modal="false" aria-labelledby="manual-stage-code" hidden></aside>
 <dialog id="dialog"><div class="dialog-head"><span class="eyebrow mono" id="dialog-kicker"></span><button class="square x" id="close-dialog" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-content"></div></dialog>
 <noscript>BREACH requires JavaScript to render and transfer the sculpture.</noscript>
 <script src="/runtime-config.js"></script>

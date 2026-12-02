@@ -20,7 +20,7 @@ const production = process.argv.includes('--production') || process.env.NODE_ENV
 const portIndex = process.argv.indexOf('--port')
 const port = Number((portIndex !== -1 && process.argv[portIndex + 1]) || process.env.PORT || (production ? 8080 : 5173))
 const directory = resolve(root, 'dist')
-const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.mp4': 'video/mp4' }
+const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.mp4': 'video/mp4' }
 const inferredPublicOrigin =
   process.env.PUBLIC_ORIGIN ||
   process.env.RENDER_EXTERNAL_URL ||

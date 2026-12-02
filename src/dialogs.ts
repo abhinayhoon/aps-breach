@@ -9,6 +9,9 @@ interface DialogHooks {
   send():void
   ascend():void
   cinema():void
+  manual?():void
+  onGestureStarting?():void
+  onGestureError?(message:string):void
   notify(message:string):void
   refresh():void
 }
@@ -257,7 +260,11 @@ export class Panels {
     '<div><dt>Transfer</dt><dd>Both devices can choose files, request the entity, or accept a handoff. A file selected while the other screen holds the entity queues for your next turn. After SHA-256 verification, the entity is empty and the received file remains available to download, preview or share.</dd></div><div><dt>Keyboard</dt><dd>Arrow keys move the entity. Space sends a burst. C enters cinema. Escape returns to the field.</dd></div>'+
     '<div><dt>Material</dt><dd>Type "frost" or "mirror" in the field to uncover a second surface.</dd></div>'+
     '<div><dt>Network path</dt><dd>Pair with a QR code, link, or manual 6-character code. STUN finds direct paths; a reachable TURN service is required when network rules block them.</dd></div></dl>'+
-    '<div class="button-row"><button class="secondary" id="notes-cinema">'+icon('cinema',16)+'Cinema mode</button></div>'
+    '<h3 class="trust-heading">Private by design</h3><p>Camera frames are processed on-device for gesture control. Files stay in browser memory and transfer directly over encrypted WebRTC; the signaling server only coordinates pairing. Temporary sessions expire and may end when every peer disconnects.</p>'+
+    '<h3 class="trust-heading">Compatibility</h3><p>Chrome and Safari are recommended. Mouse/touch controls work everywhere; camera and motion controls need supported hardware and browser permission. Public HTTPS is required for camera access outside localhost.</p>'+
+    '<nav class="trust-links" aria-label="Technical documentation"><a href="/privacy.html" target="_blank" rel="noopener">Privacy</a><a href="/compatibility.html" target="_blank" rel="noopener">Compatibility</a><a href="/architecture.html" target="_blank" rel="noopener">Architecture</a><a href="/about.html" target="_blank" rel="noopener">About</a></nav>'+
+    '<div class="button-row"><button class="secondary" id="notes-manual">'+icon('manual',16)+'Field manual</button><button class="secondary" id="notes-cinema">'+icon('cinema',16)+'Cinema mode</button></div>'
+    byId('notes-manual').onclick=()=>{this.close();this.hooks.manual?.()}
     byId('notes-cinema').onclick=()=>{this.close();this.hooks.cinema()}
   }
   private input(panel:'gestures'|'motion'){
@@ -270,10 +277,15 @@ export class Panels {
     button.onclick=async()=>{
       if(device.active){device.stop();this.close();this.hooks.refresh();return}
       this.starting=panel;button.disabled=true;button.textContent=isHand?'Starting camera…':'Reading sensors…'
+      if(isHand)this.hooks.onGestureStarting?.()
       try{
         await device.start()
         if(this.current===panel){this.starting=null;this.close();this.hooks.notify(isHand?'Show an open palm to calibrate.':'Tilt control active.')}
-      }catch(err){if(this.current===panel)this.status(err instanceof Error?err.message:'Input unavailable. You can still drag the entity.')}
+      }catch(err){
+        const msg=err instanceof Error?err.message:'Input unavailable. You can still drag the entity.'
+        if(isHand)this.hooks.onGestureError?.(msg)
+        if(this.current===panel)this.status(msg)
+      }
       finally{this.starting=null;button.disabled=false;button.textContent=isHand?'Enable camera':'Enable motion';this.hooks.refresh()}
     }
   }

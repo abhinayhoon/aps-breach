@@ -6,6 +6,8 @@ import { GestureInput, MotionInput, Soundscape } from './senses'
 import { Panels, byId } from './dialogs'
 import { icon } from './icons'
 import { formatBytes, formatTime, materialFor, type TransferView } from './transfer'
+import { deriveGuidance, type GestureState, type GuidanceAction } from './guidance'
+import { FieldManual } from './manual'
 
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon!,Number(el.dataset.size)||18)})
 const canvas=byId<HTMLCanvasElement>('entity'), field=byId('field'), workspace=byId('workspace')
@@ -76,6 +78,38 @@ const link=new Link({
   onError(message){notify(message);if(panels.current==='pair')panels.status(message)}
 })
 const gestureCursor=byId('gesture-cursor')
+let gestureState:GestureState={phase:'off',calibrated:false,error:null},lastGuideSig=''
+function setGestureState(patch:Partial<GestureState>){
+  const next={...gestureState,...patch}
+  if(next.phase===gestureState.phase&&next.calibrated===gestureState.calibrated&&next.error===gestureState.error)return
+  gestureState=next
+  renderGuidance()
+}
+function runGuidanceAction(action?:GuidanceAction){
+  if(action==='connect')panels.open('pair')
+  else if(action==='choose-files')byId<HTMLInputElement>('file-input').click()
+  else if(action==='gestures')panels.open('gestures')
+  else if(action==='request-entity')link.requestEntity()
+  else if(action==='send-entity')sendEntity()
+  else if(action==='restart-ice')link.restartIce()
+  else if(action==='retry-channel')link.retryPeer()
+  else if(action==='open-code')panels.openCodeEntry()
+  else if(action==='new-qr')panels.open('pair')
+  else if(action==='download'){if(link.view.receivedFiles.length>1)void link.downloadAllReceived();else link.downloadReceived(0)}
+}
+function renderGuidance(){
+  const cue=deriveGuidance({link:link.view,gesture:gestureState,motionActive:motion.active})
+  manual?.syncState(link.view,gestureState)
+  const sig=[cue.stage,cue.tone,cue.message,cue.actionLabel||'',cue.action||''].join('|')
+  if(sig===lastGuideSig)return
+  lastGuideSig=sig
+  const box=byId('live-guide'),stage=byId('guide-stage'),text=byId('guide-text'),btn=byId<HTMLButtonElement>('guide-action')
+  box.hidden=false;box.dataset.tone=cue.tone
+  stage.textContent=cue.stage;text.textContent=cue.message
+  if(cue.actionLabel&&cue.action){
+    btn.hidden=false;btn.textContent=cue.actionLabel;btn.onclick=()=>runGuidanceAction(cue.action)
+  }else{btn.hidden=true;btn.onclick=null}
+}
 function setCursor(x:number,y:number,pinch:boolean){
   gestureCursor.hidden=false
   gestureCursor.style.left=clamp(x*.5+.5,0.03,0.97)*100+'%'
@@ -83,11 +117,19 @@ function setCursor(x:number,y:number,pinch:boolean){
   gestureCursor.dataset.pinch=String(pinch)
 }
 const gestures=new GestureInput({
-  status(message){if(panels.current==='gestures')panels.status(message);else notify(message)},
-  grab(x,y){setCursor(x,y,true);if(!pointers.size&&startInteraction(physics.state.x,physics.state.y)){gestureDrag=true;fromX=x;fromY=y;rigX=physics.state.x;rigY=physics.state.y}},
+  status(message){
+    if(message.startsWith('Allow camera'))setGestureState({phase:'requesting-permission',calibrated:false,error:null})
+    else if(message.startsWith('Loading the local'))setGestureState({phase:'loading-tracker',calibrated:false,error:null})
+    else if(message.startsWith('Hold an open palm'))setGestureState({phase:'calibrating',calibrated:false,error:null})
+    else if(message.startsWith('Calibrated.'))setGestureState({phase:'ready',calibrated:true,error:null})
+    else if(/disconnected|stopped/i.test(message))setGestureState({phase:'error',calibrated:false,error:message})
+    if(panels.current==='gestures')panels.status(message);else notify(message)
+  },
+  grab(x,y){setGestureState({phase:'pinching',calibrated:true,error:null});setCursor(x,y,true);if(!pointers.size&&startInteraction(physics.state.x,physics.state.y)){gestureDrag=true;fromX=x;fromY=y;rigX=physics.state.x;rigY=physics.state.y}},
   move(x,y,stretch){setCursor(x,y,true);if(!gestureDrag||!active())return;physics.target={x:clamp(rigX+(x-fromX)*1.45,-1.15,1.15),y:clamp(rigY+(y-fromY)*1.45,-1.15,1.15),stretch};if(link.view.paired&&edgeNear(physics.target.x,physics.target.y,link.view.edge))sendEntity()},
   release(vx,vy){
     gestureCursor.dataset.pinch='false'
+    setGestureState({phase:gestureState.calibrated?'ready':'calibrating',error:null})
     if(gestureDrag){
       const toward={left:-vx,right:vx,top:-vy,bottom:vy}[link.view.edge]
       if(toward>0.65)sendEntity()
@@ -96,6 +138,7 @@ const gestures=new GestureInput({
     gestureDrag=false
   },
   hover(x,y){
+    setGestureState({phase:'ready',calibrated:true,error:null})
     setCursor(x,y,false)
     if(!gestureDrag&&!pointers.size&&active()&&!physics.held){
       physics.impact={x:clamp((x-physics.state.x)*2,-1,1),y:clamp((y-physics.state.y)*2,-1,1)}
@@ -104,19 +147,37 @@ const gestures=new GestureInput({
   },
   flick(vx,vy){
     gestureCursor.dataset.pinch='false'
+    setGestureState({phase:gestureState.calibrated?'ready':'calibrating',error:null})
     if(!active())return
     const toward={left:-vx,right:vx,top:-vy,bottom:vy}[link.view.edge]
     if(link.view.paired&&toward>1.1){sendEntity();return}
     physics.state.vx=clamp(vx*0.8,-3,3);physics.state.vy=clamp(vy*0.8,-3,3);physics.ripple=.6
   },
-  fragment(){if(active())mode(physics.mode==='fragment'?'sculpt':'fragment')},stopped(){gestureDrag=false;gestureCursor.hidden=true;refreshInputs()}
+  fragment(){if(active())mode(physics.mode==='fragment'?'sculpt':'fragment')},
+  stopped(){gestureDrag=false;gestureCursor.hidden=true;if(gestureState.phase!=='error')setGestureState({phase:'off',calibrated:false,error:null});refreshInputs()}
 })
 const motion=new MotionInput({
   status(message){if(panels.current==='motion')panels.status(message);else notify(message)},
   gravity(x,y,spin){physics.gravity={x,y,spin}},
   shake(){if(active()){physics.disturb();audio.cue('fragment');vibrate(16)}},stopped(){refreshInputs()}
 })
-panels=new Panels(link,gestures,motion,{send:sendEntity,ascend,cinema:()=>cinemaOn(true),notify,refresh:refreshInputs})
+let manual:FieldManual
+panels=new Panels(link,gestures,motion,{
+  send:sendEntity,
+  ascend,
+  cinema:()=>cinemaOn(true),
+  manual:()=>manual.open(),
+  onGestureStarting:()=>setGestureState({phase:'requesting-permission',calibrated:false,error:null}),
+  onGestureError:(msg)=>setGestureState({phase:'error',calibrated:false,error:msg}),
+  notify,
+  refresh:refreshInputs,
+})
+manual=new FieldManual(byId('field-manual'),{
+  onConnect:()=>panels.open('pair'),
+  onChooseFiles:()=>byId<HTMLInputElement>('file-input').click(),
+  onEnableGestures:()=>panels.open('gestures'),
+  onClose:()=>renderGuidance(),
+})
 let lastPayload='',lastTransferProgress=-1
 function transferLabel(file:TransferView){
   if(file.phase==='hashing')return 'SEALING SHA-256'
@@ -223,6 +284,10 @@ function displayLink(view:LinkView){
   const labels={solo:'LOCAL SESSION',connecting:'CONNECTING',waiting:'LINK OPEN',paired:'DEVICES LINKED',reconnecting:'RECONNECTING',error:'LOCAL SESSION'}
   byId('session-label').textContent=labels[view.status]
   byId('session-label').parentElement!.dataset.status=view.status
+  const routeLabel=byId('route-label')
+  routeLabel.hidden=!view.paired
+  routeLabel.textContent=view.file.connection==='relayed'?'TURN RELAY':view.file.connection==='direct'?'DIRECT P2P':view.file.connection==='connecting'?'CONNECTING':view.file.connection==='unavailable'?'OFFLINE':'ROUTE PENDING'
+  routeLabel.dataset.quality=view.file.connection
   byId('connect').querySelector('span')!.textContent=view.paired?'Device link':view.self?'Session link':'Connect device'
   workspace.dataset.owner=String(view.active);workspace.dataset.transfers=String(view.transfers)
   workspace.dataset.payload=view.payload?.id||'empty'
@@ -294,7 +359,7 @@ function displayLink(view:LinkView){
     byId('hint').textContent=view.entityPending==='offer'?'Entity handoff in progress':'Entity request needs acknowledgment'
     byId('hint-extra').textContent='Confirm in the device link dialog'
   }
-  renderModes();panels.renderPair()
+  renderModes();panels.renderPair();renderGuidance()
 }
 function defaultHints(){
   byId('hint').textContent='Drag to sculpt';byId('hint-extra').textContent=touch.matches?'Pinch to stretch':'Scroll to rotate'
@@ -405,6 +470,7 @@ byId('cancel-file').onclick=()=>link.cancelTransfer()
 byId('preview-file').onclick=()=>link.previewReceived(0)
 byId('share-file').onclick=()=>void link.shareReceived()
 byId('cinema').onclick=()=>cinemaOn(true);byId('exit-cinema').onclick=()=>cinemaOn(false)
+byId('open-manual').onclick=()=>manual.open()
 byId('skip').onclick=skip
 byId('reset').onclick=()=>{if(active()){clearGrip();skip();physics.reset();recorder.stop();renderModes();audio.cue('release');notify('Entity restored to equilibrium.')}}
 byId('sound').onclick=async()=>{try{if(audio.active)audio.stop();else{await audio.start();audio.cue('arrive')}refreshInputs()}catch(e){notify((e as Error).message)}}
@@ -431,6 +497,7 @@ let secret=''
 document.addEventListener('keydown',e=>{
   if(e.repeat&&e.key!=='ArrowLeft'&&e.key!=='ArrowRight'&&e.key!=='ArrowUp'&&e.key!=='ArrowDown')return
   if(e.ctrlKey||e.metaKey||e.altKey||byId<HTMLDialogElement>('dialog').open)return
+  if(e.key==='Escape'&&manual.isOpen){manual.close(false);return}
   if(e.key==='Escape'&&cinema){cinemaOn(false);return}
   if(e.key.toLowerCase()==='c'){cinemaOn(!cinema);return}
   if(!active())return
@@ -499,3 +566,6 @@ window.addEventListener('pagehide',e=>{
   if(!e.persisted){cancelAnimationFrame(raf);link.destroy();art.dispose()}
 })
 window.addEventListener('pageshow',()=>{refreshInputs();prev=0})
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{void navigator.serviceWorker.register('/sw.js').catch(()=>{})})
+}

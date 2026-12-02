@@ -16,7 +16,8 @@ const paths: Record<string, string> = {
   replay: '<path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/><path d="m11 9 5 3-5 3z"/>',
   play: '<path d="m8 4 12 8-12 8z"/>',
   plus: '<path d="M12 4v16M4 12h16"/>',
-  check: '<path d="m4 12 5 5L20 6"/>'
+  check: '<path d="m4 12 5 5L20 6"/>',
+  manual: '<rect x="4" y="3.5" width="16" height="17" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/>'
 }
 export function icon(name: string, size=18) {
   return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>'
